@@ -73,34 +73,32 @@ export class CountriesService {
         }
 
         //insert record to database
-        await Promise.all(
-          preparedRecords.map((data) =>
-            this.prisma.country.upsert({
-              where: { name: data.name },
-              update: {
-                capital: data.capital,
-                region: data.region,
-                population: data.population,
-                currency_code: data.currency_code ?? null,
-                exchange_rate: data.exchange_rate ?? null,
-                estimated_gdp: data.estimated_gdp,
-                flag_url: data.flag_url,
-                last_refreshed_at: new Date(data.last_refreshed_at),
-              },
-              create: {
-                name: data.name,
-                capital: data.capital,
-                region: data.region,
-                population: data.population,
-                currency_code: data.currency_code ?? null,
-                exchange_rate: data.exchange_rate ?? null,
-                estimated_gdp: data.estimated_gdp,
-                flag_url: data.flag_url,
-                last_refreshed_at: new Date(data.last_refreshed_at),
-              },
-            }),
-          ),
-        );
+        for (const data of preparedRecords) {
+          await this.prisma.country.upsert({
+            where: { name: data.name },
+            update: {
+              capital: data.capital,
+              region: data.region,
+              population: data.population,
+              currency_code: data.currency_code as string,
+              exchange_rate: data.exchange_rate as number,
+              estimated_gdp: data.estimated_gdp,
+              flag_url: data.flag_url,
+              last_refreshed_at: new Date(data.last_refreshed_at),
+            },
+            create: {
+              name: data.name,
+              capital: data.capital,
+              region: data.region,
+              population: data.population,
+              currency_code: data.currency_code as string,
+              exchange_rate: data.exchange_rate as number,
+              estimated_gdp: data.estimated_gdp,
+              flag_url: data.flag_url,
+              last_refreshed_at: new Date(data.last_refreshed_at),
+            },
+          });
+        }
 
         await generateSummaryImage({
           totalCountries: countries_data.length,

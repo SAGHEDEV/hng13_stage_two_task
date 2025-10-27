@@ -5,11 +5,12 @@ CREATE TABLE `Country` (
     `capital` VARCHAR(191) NULL,
     `region` VARCHAR(191) NULL,
     `population` INTEGER NOT NULL,
-    `currency_code` VARCHAR(191) NOT NULL,
-    `exchange_rate` DOUBLE NOT NULL,
-    `estimated_gdp` DOUBLE NULL,
+    `currency_code` VARCHAR(191) NULL,
+    `exchange_rate` FLOAT NULL,
+    `estimated_gdp` FLOAT NULL,
     `flag_url` VARCHAR(191) NULL,
     `last_refreshed_at` DATETIME(3) NULL,
 
+    UNIQUE INDEX `Country_name_key`(`name`),
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;

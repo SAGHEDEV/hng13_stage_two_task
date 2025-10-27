@@ -1,4 +1,8 @@
-import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import axios from 'axios';
 import { GetCountriesQueryDto } from './dto/get-countries-query.dto';
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -34,7 +38,7 @@ export class CountriesService {
       try {
         const ratesResponse = await axios.get(
           'https://open.er-api.com/v6/latest/USD',
-          { timeout: 5000 },
+          { timeout: 10000 },
         );
         rates = ratesResponse.data.rates;
 
@@ -69,16 +73,16 @@ export class CountriesService {
         }
 
         //insert record to database
-        await this.prisma.$transaction(async (tx) => {
-          for (const data of preparedRecords) {
-            await tx.country.upsert({
+        await Promise.all(
+          preparedRecords.map((data) =>
+            this.prisma.country.upsert({
               where: { name: data.name },
               update: {
                 capital: data.capital,
                 region: data.region,
                 population: data.population,
-                currency_code: data.currency_code as string,
-                exchange_rate: data.exchange_rate as number,
+                currency_code: data.currency_code ?? null,
+                exchange_rate: data.exchange_rate ?? null,
                 estimated_gdp: data.estimated_gdp,
                 flag_url: data.flag_url,
                 last_refreshed_at: new Date(data.last_refreshed_at),
@@ -88,15 +92,16 @@ export class CountriesService {
                 capital: data.capital,
                 region: data.region,
                 population: data.population,
-                currency_code: data.currency_code as string,
-                exchange_rate: data.exchange_rate as number,
+                currency_code: data.currency_code ?? null,
+                exchange_rate: data.exchange_rate ?? null,
                 estimated_gdp: data.estimated_gdp,
                 flag_url: data.flag_url,
                 last_refreshed_at: new Date(data.last_refreshed_at),
               },
-            });
-          }
-        });
+            }),
+          ),
+        );
+
         await generateSummaryImage({
           totalCountries: countries_data.length,
           topCountries: preparedRecords
@@ -137,7 +142,7 @@ export class CountriesService {
           }
         : undefined,
     });
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+
     return result;
   }
   getCountryByName(country_name: string) {
@@ -146,7 +151,12 @@ export class CountriesService {
         name: country_name,
       },
     });
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+    // eslint-disable-next-line @typescript-eslint/no-misused-promises
+    if (!result) {
+      throw new NotFoundException(
+        `Country with name "${country_name}" was not found`,
+      );
+    }
     return result;
   }
   removeCountryFromDB(country_name: string) {

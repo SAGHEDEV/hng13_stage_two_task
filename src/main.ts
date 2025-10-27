@@ -17,6 +17,10 @@ async function bootstrap() {
 
   await prismaService.$connect(); // 👈 if no TS error and no runtime error → you’re golden
   console.log('✅ Database connection test successful');
+
+  // app.use((req) => {
+  //   throw new NotFoundException(`Cannot ${req.method} ${req.url}`);
+  // });
   await app.listen(process.env.PORT ?? 3000);
 }
 bootstrap();

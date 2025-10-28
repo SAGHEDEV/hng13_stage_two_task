@@ -24,6 +24,7 @@ export interface Country {
 export class CountriesService {
   constructor(private readonly prisma: PrismaService) {}
   async refreshAll() {
+    const BATCH_SIZE = 10;
     try {
       //get all countries
       const { data: countries_data } = await axios.get(
@@ -32,6 +33,8 @@ export class CountriesService {
           timeout: 10000,
         },
       );
+
+      console.log('Countries gotten');
 
       // get all rates
       let rates: Record<string, number>;
@@ -42,6 +45,7 @@ export class CountriesService {
         );
         rates = ratesResponse.data.rates;
 
+        console.log('Rates gotten');
         //create a record for all countries
         const preparedRecords: Country[] = [];
 
@@ -71,33 +75,47 @@ export class CountriesService {
             last_refreshed_at: new Date().toISOString(),
           });
         }
+        console.log('Recorsd gotten');
 
-        //insert record to database
-        for (const data of preparedRecords) {
-          await this.prisma.country.upsert({
-            where: { name: data.name },
-            update: {
-              capital: data.capital,
-              region: data.region,
-              population: data.population,
-              currency_code: data.currency_code as string,
-              exchange_rate: data.exchange_rate as number,
-              estimated_gdp: data.estimated_gdp,
-              flag_url: data.flag_url,
-              last_refreshed_at: new Date(data.last_refreshed_at),
-            },
-            create: {
-              name: data.name,
-              capital: data.capital,
-              region: data.region,
-              population: data.population,
-              currency_code: data.currency_code as string,
-              exchange_rate: data.exchange_rate as number,
-              estimated_gdp: data.estimated_gdp,
-              flag_url: data.flag_url,
-              last_refreshed_at: new Date(data.last_refreshed_at),
-            },
+        // Refactor the database interaction block
+        const countryNames = preparedRecords.map((data) => data.name);
+
+        // 1. Find all countries that already exist in the database with a single query
+        const existingCountries = await this.prisma.country.findMany({
+          where: { name: { in: countryNames } },
+          select: { name: true },
+        });
+        const existingNames = new Set(existingCountries.map((c) => c.name));
+
+        // 2. Separate the records into new and existing countries
+        const recordsToCreate = preparedRecords.filter(
+          (data) => !existingNames.has(data.name),
+        );
+        const recordsToUpdate = preparedRecords.filter((data) =>
+          existingNames.has(data.name),
+        );
+
+        // 3. Perform a single bulk insert for new countries
+        if (recordsToCreate.length > 0) {
+          await this.prisma.country.createMany({
+            data: recordsToCreate,
+            skipDuplicates: true, // In case of concurrent inserts
           });
+        }
+
+        // 4. Update existing countries in batches
+        // Prisma's updateMany only works for records with the *same* update data.
+        // So, we still loop, but only for the updates, and use batches to avoid overwhelming the database.
+        for (let i = 0; i < recordsToUpdate.length; i += BATCH_SIZE) {
+          const chunk = recordsToUpdate.slice(i, i + BATCH_SIZE);
+          await Promise.all(
+            chunk.map((data) =>
+              this.prisma.country.update({
+                where: { name: data.name },
+                data: data,
+              }),
+            ),
+          );
         }
 
         await generateSummaryImage({
@@ -143,22 +161,23 @@ export class CountriesService {
 
     return result;
   }
-  getCountryByName(country_name: string) {
-    const result = this.prisma.country.findUnique({
+  async getCountryByName(country_name: string) {
+    const result = await this.prisma.country.findUnique({
       where: {
         name: country_name,
       },
     });
-    // eslint-disable-next-line @typescript-eslint/no-misused-promises
+
     if (!result) {
       throw new NotFoundException(
         `Country with name "${country_name}" was not found`,
       );
     }
+
     return result;
   }
-  removeCountryFromDB(country_name: string) {
-    this.prisma.country.delete({
+  async removeCountryFromDB(country_name: string) {
+    await this.prisma.country.delete({
       where: {
         name: country_name,
       },

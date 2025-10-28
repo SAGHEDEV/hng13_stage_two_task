@@ -2,6 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { PrismaService } from './prisma/prisma.service';
 import { ValidationPipe } from '@nestjs/common';
+// import { AllExceptionsFilter } from './all-exceptions.filter';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -18,9 +19,6 @@ async function bootstrap() {
   await prismaService.$connect(); // 👈 if no TS error and no runtime error → you’re golden
   console.log('✅ Database connection test successful');
 
-  // app.use((req) => {
-  //   throw new NotFoundException(`Cannot ${req.method} ${req.url}`);
-  // });
   await app.listen(process.env.PORT ?? 3000);
 }
 bootstrap();
